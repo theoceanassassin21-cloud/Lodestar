@@ -325,6 +325,11 @@
   .ctx-picker{margin-top:10px}
   .ctx-picker select{width:100%;background:var(--surface2);border:1px dashed var(--border2);color:var(--muted);font-family:'DM Mono',monospace;font-size:11px;padding:8px 10px;border-radius:3px;cursor:pointer}
   .ctx-picker select:hover{border-color:var(--gold);color:var(--gold)}
+  .gym-splits{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 2px}
+  .gym-split{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:.09em;text-transform:uppercase;
+    padding:3px 7px;border:1px solid rgba(201,123,158,.4);color:#c97b9e;border-radius:2px}
+  .gym-lifts{display:flex;flex-direction:column;gap:2px;margin:6px 0 2px;padding-left:9px;border-left:1px solid var(--border2)}
+  .gym-lift{font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:.02em}
   select optgroup{background:var(--surface2);color:var(--gold);font-family:'DM Mono',monospace;
     font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-style:normal;font-weight:400;padding:4px 0}
   select option{background:var(--surface);color:var(--text);font-family:'DM Mono',monospace;
@@ -829,7 +834,7 @@
         <button class="qa" onclick="dashAct('goal')">＋ New goal</button>
       </div>
 
-      <details class="panel dash-recap" id="dashRecap">
+      <details class="panel dash-recap" id="dashRecap" open>
         <summary><span class="rc-sum-h">Morning review</span><span class="rc-sum-sub" id="recapSub">how yesterday went · today’s top 3</span><span class="rc-chev">▾</span></summary>
         <div id="recapBody"></div>
       </details>
@@ -899,9 +904,9 @@
     <div class="habits-section">
       <div class="habits-header" onclick="toggleHabits()">
         <div><div class="habits-eyebrow">Daily · Routine Tracking</div><div class="habits-title">Daily <em>Habits</em></div></div>
-        <span class="habits-chevron" id="habitsChevron">▼</span>
+        <span class="habits-chevron open" id="habitsChevron">▼</span>
       </div>
-      <div class="habits-body" id="habitsBody">
+      <div class="habits-body open" id="habitsBody">
         <div class="habits-nav">
           <button class="habits-nav-btn" onclick="habitWeekShift(-1)">← prev</button>
           <span class="habits-week-label" id="habitsWeekLabel"></span>
@@ -1139,6 +1144,20 @@
         </div>
         <div class="field" id="game-opp" style="display:none"><label>Opponent</label><input id="log-opponent" placeholder="vs ..."></div>
         <div class="field" id="game-score" style="display:none"><label>Score</label><input id="log-score" placeholder="2–1"></div>
+
+        <div class="field" id="gym-style-wrap" style="display:none"><label>Gym style</label>
+          <select id="log-gymstyle" onchange="handleTypeChange()">
+            <option value="general">General lifting</option>
+            <option value="athletic">Athlete specific</option>
+          </select>
+        </div>
+        <div class="field span2" id="gym-split-wrap" style="display:none"><label>Split — what did you train?</label>
+          <div class="tags" id="gym-splits"></div>
+        </div>
+        <div class="field span2" id="gym-lifts-wrap" style="display:none">
+          <label>Key lifts — one per line, so next time you know what to beat</label>
+          <textarea class="form-textarea" id="log-lifts" style="min-height:64px" placeholder="Bench 3x8 @ 135&#10;Incline DB 3x10 @ 50s&#10;Cable fly 3x12"></textarea>
+        </div>
 
         <div class="field span2" id="training-focus-wrap" style="display:none"><label>Focus tags</label>
           <div class="tags" id="training-tags">
@@ -1468,9 +1487,9 @@ function write(key,val){ localStorage.setItem(key, typeof val==='string'?val:JSO
    ☁ CLOUD SYNC (Supabase) — FILL IN THE 3 VALUES BELOW, then re-upload.
    Leave them blank and the app runs purely local (no sync), exactly as before.
    ============================================================ */
-const SYNC_URL  = "https://kwkeowdlxznznozsstva.supabase.co";   // Supabase → Project Settings → API → "Project URL"  (e.g. https://abcd.supabase.co)
-const SYNC_KEY  = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt3a2Vvd2RseHpuem5venNzdHZhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQzOTQzMDgsImV4cCI6MjA5OTk3MDMwOH0.hJv0izrzarThQUnSICJskQSJRo_eKVeVqTraheQU65c";   // Supabase → Project Settings → API → "anon public" key
-const SYNC_PASS = "vacheron";   // your secret passphrase — the SAME on every device
+const SYNC_URL  = "";   // Supabase → Project Settings → API → "Project URL"  (e.g. https://abcd.supabase.co)
+const SYNC_KEY  = "";   // Supabase → Project Settings → API → "anon public" key
+const SYNC_PASS = "";   // your secret passphrase — the SAME on every device
 /* ---- sync engine (no need to edit below) ---- */
 const SYNC_TS_KEY='lodestar:sync:ts';
 let syncApplying=false, syncTimer=null, syncBusy=false, currentView='dash';
@@ -3618,10 +3637,19 @@ document.getElementById('dayPicker').querySelectorAll('.day-pill').forEach(b=>b.
    SOCCER MODULE  (reads/writes sj_e4; logging updates linked goals)
    ============================================================ */
 const SOC_TYPES=[{v:'game',l:'Game'},{v:'practice',l:'Team practice'},{v:'training',l:'Solo training'},{v:'benji',l:'Benji session'},{v:'gym',l:'Gym session'},{v:'recovery',l:'Recovery session'}];
-const SOC_CATS={game:['Technical','Positioning','Intensity','Decisions','Mentality'],practice:['Technical','Positioning','Intensity','Focus','Mentality'],training:['Focus','Effort','Technique','Consistency','Touch quality'],benji:['Coachability','Technical','Technique','Consistency','Focus'],gym:['Strength output','Power / explosiveness','Conditioning','Form & technique','Focus & effort'],recovery:['Range of motion','Band / isometric quality','Body awareness','Effort & intent','Mental focus']};
-const SOC_RCHK={game:[{section:'Pre-game',items:[{id:'rg1',label:'Dynamic warmup completed (15 min)'},{id:'rg2',label:'Mental prep / visualization done'},{id:'rg3',label:'Arrived 1 hour early'}]},{section:'Post-game',items:[{id:'rg4',label:'Active cooldown & stretch (10 min)'},{id:'rg5',label:'Normatec compression sleeves (20–30 min)'},{id:'rg6',label:'Hydration topped up (electrolytes)'},{id:'rg7',label:'Creatine + supplements taken'}]}],practice:[{section:'Pre-session',items:[{id:'rp1',label:'Dynamic warmup completed'},{id:'rp2',label:'Arrived 5 min early'},{id:'rp3',label:'Creatine + supplements taken'}]},{section:'Post-session',items:[{id:'rp4',label:'Static stretch cooldown'},{id:'rp5',label:'Normatec sleeves if legs are heavy'}]}],training:[{section:'Pre-session',items:[{id:'rt1',label:'Activation warmup done'},{id:'rt2',label:'Supplements taken'}]},{section:'Post-session',items:[{id:'rt3',label:'Cooldown & foam roll (10 min)'},{id:'rt4',label:'Normatec sleeves if needed'}]}],benji:[{section:'Pre-session',items:[{id:'rb1',label:'Arrived 5 min early'},{id:'rb2',label:'Written session goal in mind'},{id:'rb3',label:'Creatine + supplements taken'}]},{section:'Post-session',items:[{id:'rb4',label:'Key coaching cues written down'},{id:'rb5',label:'Video reviewed (if recorded)'},{id:'rb6',label:'Normatec sleeves if high leg volume'},{id:'rb7',label:'Static stretch & foam roll'}]}],gym:[{section:'Pre-session',items:[{id:'gy1',label:'Warmup sets completed'},{id:'gy2',label:'Pre-workout / creatine taken'},{id:'gy3',label:'Workout plan reviewed'}]},{section:'Post-session',items:[{id:'gy4',label:'Full cooldown stretch (10 min)'},{id:'gy5',label:'Normatec sleeves if leg day'},{id:'gy6',label:'Massage gun + foam roll done'},{id:'gy7',label:'PerfectAmino + magnesium glycinate taken'}]}],recovery:[{section:'Pre-session',items:[{id:'rv1',label:'Supplements taken'},{id:'rv2',label:'Light warmup done'}]},{section:'Post-session',items:[{id:'rv3',label:'Spa (sauna, cold plunge & steam room)'}]}]};
-const SOC_REFL={game:{good:'What went well in the game?',improve:'What to fix next game?'},practice:{good:'What clicked at practice?',improve:'What to work on next?'},training:{good:'What went well?',improve:'What to sharpen?'},benji:{good:'What Benji highlighted as a strength',improve:'Key area Benji wants you to fix'},gym:{good:'What went well in the gym?',improve:'What to improve next session?'},recovery:{good:'What felt loose and responsive?',improve:'What still feels tight or weak?'}};
-const SOC_COLORS={game:'#6b8fce',practice:'#6b9e72',training:'#c9a96e',benji:'#9e7bbf',gym:'#c97b9e',recovery:'#6b9ec9'};
+const SOC_CATS={game:['Technical','Positioning','Intensity','Decisions','Mentality'],practice:['Technical','Positioning','Intensity','Focus','Mentality'],training:['Focus','Effort','Technique','Consistency','Touch quality'],benji:['Coachability','Technical','Technique','Consistency','Focus'],gym:['Strength output','Power / explosiveness','Conditioning','Form & technique','Focus & effort'],gymgen:['Intensity','Volume vs last time','Form & control','Progressive overload','Focus'],recovery:['Range of motion','Band / isometric quality','Body awareness','Effort & intent','Mental focus']};
+const SOC_RCHK={game:[{section:'Pre-game',items:[{id:'rg1',label:'Dynamic warmup completed (15 min)'},{id:'rg2',label:'Mental prep / visualization done'},{id:'rg3',label:'Arrived 1 hour early'}]},{section:'Post-game',items:[{id:'rg4',label:'Active cooldown & stretch (10 min)'},{id:'rg5',label:'Normatec compression sleeves (20–30 min)'},{id:'rg6',label:'Hydration topped up (electrolytes)'},{id:'rg7',label:'Creatine + supplements taken'}]}],practice:[{section:'Pre-session',items:[{id:'rp1',label:'Dynamic warmup completed'},{id:'rp2',label:'Arrived 5 min early'},{id:'rp3',label:'Creatine + supplements taken'}]},{section:'Post-session',items:[{id:'rp4',label:'Static stretch cooldown'},{id:'rp5',label:'Normatec sleeves if legs are heavy'}]}],training:[{section:'Pre-session',items:[{id:'rt1',label:'Activation warmup done'},{id:'rt2',label:'Supplements taken'}]},{section:'Post-session',items:[{id:'rt3',label:'Cooldown & foam roll (10 min)'},{id:'rt4',label:'Normatec sleeves if needed'}]}],benji:[{section:'Pre-session',items:[{id:'rb1',label:'Arrived 5 min early'},{id:'rb2',label:'Written session goal in mind'},{id:'rb3',label:'Creatine + supplements taken'}]},{section:'Post-session',items:[{id:'rb4',label:'Key coaching cues written down'},{id:'rb5',label:'Video reviewed (if recorded)'},{id:'rb6',label:'Normatec sleeves if high leg volume'},{id:'rb7',label:'Static stretch & foam roll'}]}],gym:[{section:'Pre-session',items:[{id:'gy1',label:'Warmup sets completed'},{id:'gy2',label:'Pre-workout / creatine taken'},{id:'gy3',label:'Workout plan reviewed'}]},{section:'Post-session',items:[{id:'gy4',label:'Full cooldown stretch (10 min)'},{id:'gy5',label:'Normatec sleeves if leg day'},{id:'gy6',label:'Massage gun + foam roll done'},{id:'gy7',label:'PerfectAmino + magnesium glycinate taken'}]}],gymgen:[{section:'Going in',items:[{id:'gg1',label:'Knew the split before arriving'},{id:'gg2',label:'Warmup sets on the first movement'},{id:'gg3',label:'Creatine / pre taken'}]},{section:'The work',items:[{id:'gg4',label:'Beat last session on at least one lift'},{id:'gg5',label:'Took the main sets close to failure'},{id:'gg6',label:'Rest kept honest, not chatting through it'}]},{section:'After',items:[{id:'gg7',label:'Protein within the hour'},{id:'gg8',label:'Stretch or foam roll'}]}],recovery:[{section:'Pre-session',items:[{id:'rv1',label:'Supplements taken'},{id:'rv2',label:'Light warmup done'}]},{section:'Post-session',items:[{id:'rv3',label:'Spa (sauna, cold plunge & steam room)'}]}]};
+const SOC_REFL={game:{good:'What went well in the game?',improve:'What to fix next game?'},practice:{good:'What clicked at practice?',improve:'What to work on next?'},training:{good:'What went well?',improve:'What to sharpen?'},benji:{good:'What Benji highlighted as a strength',improve:'Key area Benji wants you to fix'},gym:{good:'What went well in the gym?',improve:'What to improve next session?'},gymgen:{good:'What moved well \u2014 any lift that felt strong?',improve:'What to push or fix next time you hit this split?'},recovery:{good:'What felt loose and responsive?',improve:'What still feels tight or weak?'}};
+const SOC_COLORS={game:'#6b8fce',practice:'#6b9e72',training:'#c9a96e',benji:'#9e7bbf',gym:'#c97b9e',gymgen:'#c97b9e',recovery:'#6b9ec9'};
+/* Gym is two different things now: lifting with friends on a normal split, and
+   the athlete-specific work. They deserve different questions. */
+const GYM_SPLITS=['Push','Pull','Legs','Chest','Back & biceps','Chest & triceps','Shoulders & arms','Arms','Full body','Upper','Lower'];
+function socVariant(t){
+  if(t!=='gym') return t;
+  const el=document.getElementById('log-gymstyle');
+  return (el&&el.value==='athletic')?'gym':'gymgen';
+}
+const SOC_PROTO_TITLES_EXTRA={gymgen:'Session protocol'};
 const SOC_PROTO_TITLES={game:'Pre & post-game protocol',practice:'Pre & post-session protocol',training:'Pre & post-session protocol',benji:'Benji session protocol',gym:'Gym protocol',recovery:'Post-session protocol'};
 
 let socEntries=[], socFilter='all', socRatings={}, socArchiveOpen=false;
@@ -3653,7 +3681,7 @@ function addFocusTag(){
 function getActiveTags(){ return [...document.querySelectorAll('#training-tags .tag.active')].map(t=>t.textContent); }
 
 function buildProtocol(t){
-  document.getElementById('recovery-card-title').textContent=SOC_PROTO_TITLES[t]||'Protocol';
+  document.getElementById('recovery-card-title').textContent=SOC_PROTO_TITLES_EXTRA[t]||SOC_PROTO_TITLES[t]||'Protocol';
   const c=document.getElementById('recovery-checks'); c.innerHTML='';
   (SOC_RCHK[t]||SOC_RCHK.practice).forEach(sec=>{
     const h=document.createElement('div'); h.className='chk-section-title'; h.textContent=sec.section; c.appendChild(h);
@@ -3669,11 +3697,33 @@ function handleTypeChange(){
   const t=document.getElementById('log-type').value||'game';
   ['game-fields-wrap','game-opp','game-score'].forEach(id=>document.getElementById(id).style.display=t==='game'?'flex':'none');
   document.getElementById('training-focus-wrap').style.display=t==='training'?'flex':'none';
-  document.getElementById('rating-badge').textContent=(SOC_TYPES.find(x=>x.v===t)||SOC_TYPES[0]).l;
-  socRatings={}; buildRatingBlock(SOC_CATS[t]); buildProtocol(t); setSocColor(t);
-  document.getElementById('good-label').textContent=SOC_REFL[t].good;
-  document.getElementById('improve-label').textContent=SOC_REFL[t].improve;
+  const isGym=t==='gym';
+  const v=socVariant(t);
+  const gs=document.getElementById('gym-style-wrap'); if(gs) gs.style.display=isGym?'flex':'none';
+  const sp=document.getElementById('gym-split-wrap'); if(sp) sp.style.display=(v==='gymgen')?'flex':'none';
+  const lf=document.getElementById('gym-lifts-wrap'); if(lf) lf.style.display=isGym?'flex':'none';
+  if(v==='gymgen') buildGymSplits();
+  document.getElementById('rating-badge').textContent=
+    (v==='gymgen')?'Gym \u00b7 general':((SOC_TYPES.find(x=>x.v===t)||SOC_TYPES[0]).l);
+  socRatings={}; buildRatingBlock(SOC_CATS[v]||SOC_CATS[t]); buildProtocol(v); setSocColor(t);
+  document.getElementById('good-label').textContent=(SOC_REFL[v]||SOC_REFL[t]).good;
+  document.getElementById('improve-label').textContent=(SOC_REFL[v]||SOC_REFL[t]).improve;
 }
+function buildGymSplits(){
+  const host=document.getElementById('gym-splits'); if(!host||host.dataset.built) return;
+  host.innerHTML=GYM_SPLITS.map(x=>`<button type="button" class="tag" onclick="toggleTag(this)">${esc(x)}</button>`).join('')
+    +'<button type="button" class="tag" data-add="1" onclick="addSplitTag()" style="border-style:dashed;color:var(--gold)">+ add split</button>';
+  host.dataset.built='1';
+}
+function addSplitTag(){
+  const v=(prompt('Name the split')||'').trim(); if(!v) return;
+  const host=document.getElementById('gym-splits'); if(!host) return;
+  const add=host.querySelector('[data-add]');
+  const b=document.createElement('button'); b.type='button'; b.className='tag on'; b.textContent=v;
+  b.onclick=function(){ toggleTag(this); };
+  if(add) host.insertBefore(b,add); else host.appendChild(b);
+}
+function getSplitTags(){ try{ return [...document.querySelectorAll('#gym-splits .tag.on')].filter(b=>!b.dataset.add).map(b=>b.textContent.trim()); }catch(_){ return []; } }
 
 function saveEntry(){
   const headline=document.getElementById('log-headline').value.trim(); if(!headline){ alert('Give the session a headline.'); return; }
@@ -3691,13 +3741,17 @@ function saveEntry(){
     good:document.getElementById('log-good').value.trim(),
     improve:document.getElementById('log-improve').value.trim(),
     moment:document.getElementById('log-moment').value.trim(),
-    ratings:{...socRatings}, checks:getChecks(t)
+    ratings:{...socRatings}, checks:getChecks(socVariant(t)),
+    gymStyle: t==='gym'?((document.getElementById('log-gymstyle')||{}).value||'general'):null,
+    splits: t==='gym'?getSplitTags():[],
+    lifts: t==='gym'?(document.getElementById('log-lifts')||{value:''}).value.trim():''
   });
   saveSoc();
   // ── BRIDGE: recompute goals linked to this session type, count how many moved ──
   const moved = syncLinkedGoals(t);
   // reset form
-  ['log-date','log-time','log-headline','log-duration','log-opponent','log-score','log-good','log-improve','log-moment'].forEach(id=>document.getElementById(id).value='');
+  ['log-date','log-time','log-headline','log-duration','log-opponent','log-score','log-good','log-improve','log-moment','log-lifts'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
+  try{ document.querySelectorAll('#gym-splits .tag.on').forEach(b=>b.classList.remove('on')); }catch(_){}
   document.getElementById('log-result').value='';
   document.querySelectorAll('#training-tags .tag').forEach(x=>x.classList.remove('active'));
   resetSliders(); socRatings={}; buildRatingBlock(SOC_CATS[t]); buildProtocol(t);
@@ -3750,6 +3804,11 @@ function socCopyForClaude(){
     const f=e.feel||{};
     if(f.bodyPre!=null) txt+='Feel pre\u2192post: body '+f.bodyPre+'\u2192'+f.bodyPost+', energy '+f.energyPre+'\u2192'+f.energyPost+', mental '+f.mentalPre+'\u2192'+f.mentalPost+'\n';
     if(e.focusTags&&e.focusTags.length) txt+='Focus: '+e.focusTags.join(', ')+'\n';
+    if(e.type==='gym'){
+      if(e.gymStyle) txt+='Gym style: '+(e.gymStyle==='athletic'?'athlete specific':'general lifting')+'\n';
+      if(e.splits&&e.splits.length) txt+='Split: '+e.splits.join(', ')+'\n';
+      if(e.lifts) txt+='Lifts:\n'+String(e.lifts).split('\n').map(l=>'  '+l.trim()).filter(l=>l.trim()).join('\n')+'\n';
+    }
     const ck=Object.entries(e.checks||{}); const ckDone=ck.filter(([,v])=>v).length;
     if(ck.length) txt+='Protocol: '+ckDone+'/'+ck.length+' done'+(ckDone<ck.length?' \u00b7 missed: '+ck.filter(([,v])=>!v).map(([k])=>k).join('; '):'')+'\n';
     if(e.good) txt+='Went well: '+e.good+'\n';
@@ -3783,9 +3842,24 @@ function entryCard(e,isArch){
   return `<div class="entry-item" style="--soc:${SOC_COLORS[e.type]||'var(--gold)'}"${isArch?' style="opacity:.6"':''}>
     <div class="entry-meta"><span class="entry-date">${esc(e.date)}${e.opponent?' vs '+esc(e.opponent):''}</span>
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${m.join('')}${res}${focus}<span class="entry-type">${SOC_TL[e.type]||e.type}</span>${btn}</div></div>
-    <div class="entry-headline">${esc(e.headline)}</div>${feel}
+    <div class="entry-headline">${esc(e.headline)}</div>${gymBits(e)}${feel}
     ${e.good?`<div class="entry-preview">+ ${esc(e.good)}</div>`:''}${e.improve?`<div class="entry-preview">↑ ${esc(e.improve)}</div>`:''}${e.moment?`<div class="entry-preview" style="font-style:italic">${esc(e.moment)}</div>`:''}
     ${cats?`<div class="mini-ratings">${cats}</div>`:''}</div>`;
+}
+/* A gym entry is only reflectable if you can see what you trained and what you
+   lifted, without opening it. */
+function gymBits(e){
+  if(!e||e.type!=='gym') return '';
+  let h='';
+  const tags=[];
+  if(e.gymStyle==='athletic') tags.push('athlete specific');
+  (e.splits||[]).forEach(x=>tags.push(x));
+  if(tags.length) h+='<div class="gym-splits">'+tags.map(x=>`<span class="gym-split">${esc(x)}</span>`).join('')+'</div>';
+  if(e.lifts){
+    const lines=String(e.lifts).split('\n').map(x=>x.trim()).filter(Boolean);
+    if(lines.length) h+='<div class="gym-lifts">'+lines.map(l=>`<span class="gym-lift">${esc(l)}</span>`).join('')+'</div>';
+  }
+  return h;
 }
 function renderEntries(){
   try{ fillRangeSelect('socRange',(socEntries||[]).filter(e=>e&&!e.archived).map(e=>{
