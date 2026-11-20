@@ -169,6 +169,21 @@ logs are full of typos — `mroning`, `recovvery`, `psuhed`. Tokenising inserts 
 `¦` sentinel at clause breaks so negation can't reach across a comma:
 `didnt go out, read a book` must not read as *didn't read*.
 
+### 3. "Fill from Claude" merges, never replaces
+The daily log has a paste box (`ctxFillFromClaude`). Mo copies a kit
+(`ctxFillKit`: active goals, open milestones and habits with their ids and link
+keywords), talks through his day with Claude, and pastes back one JSON block.
+`ctxApplyFill` then:
+- appends text instead of overwriting it, and skips text already present, so
+  pasting the same block twice adds nothing;
+- treats unsaved typing on screen for that day as existing data;
+- resolves names by id, then exact title, then a *unique* partial match. Two
+  plausible matches are reported as ambiguous, never guessed;
+- adds each noted goal to `esurf` so the note can count without a block;
+- ticks a milestone only when the block lists it (linked ones get `manualDone`).
+
+Anything it can't match is listed back to Mo, not dropped silently.
+
 ---
 
 ## Tests
@@ -180,7 +195,7 @@ Node, no framework. Live in `tests/` and read `../index.html` directly.
 node tests/test_engine.js   # one suite
 ```
 
-485 assertions across 15 suites. `tests/harness.js` stubs `localStorage`,
+564 assertions across 16 suites. `tests/harness.js` stubs `localStorage`,
 `document`, clipboard (`global.__clip.text`) and timers, then `eval`s the
 `<script>` block out of `index.html`. `hydrate('hostId')` turns rendered
 `innerHTML` into elements `querySelectorAll` can find.
@@ -188,7 +203,8 @@ node tests/test_engine.js   # one suite
 **Add a test for every behaviour change.** Suites are named by area:
 `test_core`, `test_engine`, `test_ctxengine`, `test_ctxui`, `test_live`,
 `test_import`, `test_impcat`, `test_offgrid`, `test_repeat`, `test_reviewweek`,
-`test_goalblock`, `test_goalcopy`, `test_dropdowns`, `test_monthrange`, `test_gym`.
+`test_goalblock`, `test_goalcopy`, `test_dropdowns`, `test_monthrange`, `test_gym`,
+`test_fill`.
 
 ---
 

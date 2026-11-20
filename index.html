@@ -312,6 +312,9 @@
   .cgc-why{font-size:10px;color:var(--muted);margin-top:3px;font-style:italic;letter-spacing:.02em}
   .cgc-x{position:absolute;top:6px;right:7px;background:none;border:none;color:var(--dim);font-size:15px;line-height:1;cursor:pointer;padding:2px 5px;border-radius:2px}
   .cgc-x:hover{color:var(--red);background:rgba(158,107,107,.1)}
+  .ctx-fill-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}
+  .ctx-fill-actions .btn{font-size:10px;padding:8px 13px}
+  .ctx-fill .note.warn{display:block;color:var(--gold)}
   .ctx-cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
   .ctx-cols>.ctx-col{min-width:0}
   .ctx-col.engine{border-left:1px solid var(--border);padding-left:16px}
@@ -1322,6 +1325,16 @@
   <section class="view" id="view-journal">
     <div class="eyebrow">Daily context</div>
     <div id="ctx-block">
+    <div class="panel ctx-fill">
+      <h3>Fill from Claude</h3>
+      <div class="sub">copy your goals &amp; habits into Claude, talk through your day, then paste back what it gives you</div>
+      <textarea class="form-textarea" id="ctxFillText" style="min-height:60px" placeholder="Paste Claude’s Lodestar block here…"></textarea>
+      <div class="ctx-fill-actions">
+        <button class="btn" onclick="ctxFillFromClaude()">Fill the log</button>
+        <button class="btn ghost" onclick="ctxCopyFillKit()">⧉ Copy goals &amp; habits for Claude</button>
+      </div>
+      <div class="note" id="ctxFillResult"></div>
+    </div>
     <div class="panel">
       <h3>Log the day</h3>
       <div class="sub">capture each day so Claude has context — and your momentum &amp; mental pressure get tracked over time</div>
@@ -2798,6 +2811,183 @@ function ctxRenderGoalBoxes(){
   host.innerHTML=`<div class="ctx-cols"><div class="ctx-col">${left}</div><div class="ctx-col engine">${right}</div></div>`;
   ctxLastSig=cands.map(c=>c.gid+':'+(extra.has(c.gid)?'open':c.tier)).join('|');
 }
+/* ---- Fill from Claude ----
+   Mo talks through his day to Claude (voice or text), Claude returns one JSON
+   block, and pasting it here fills the daily log, goal notes, milestones and
+   habit ticks in one go. Same contract as the calendar import: it only ever
+   adds or merges, never deletes, and anything it can't match is reported back
+   rather than guessed at. */
+function ctxImpNorm(s){ return String(s==null?'':s).toLowerCase().replace(/[^a-z0-9%$]+/g,' ').trim(); }
+/* Resolve a name Claude wrote to one of our items: id, exact title, normalised
+   title, then a unique containment match. Two plausible matches is an
+   ambiguity, not a coin flip — "Read 4 books" vs "Read 8 to 10 nights". */
+function ctxImpResolve(ref, items, label){
+  if(ref==null) return {err:'none'};
+  const raw=String(ref).trim(); if(!raw) return {err:'none'};
+  const byId=items.find(x=>x&&String(x.id)===raw); if(byId) return {item:byId};
+  const n=ctxImpNorm(raw); if(!n) return {err:'none'};
+  const exact=items.filter(x=>ctxImpNorm(label(x))===n);
+  if(exact.length===1) return {item:exact[0]};
+  if(exact.length>1) return {err:'ambiguous'};
+  const part=items.filter(x=>{ const t=ctxImpNorm(label(x)); return t && (t.indexOf(n)>=0 || n.indexOf(t)>=0); });
+  if(part.length===1) return {item:part[0]};
+  return {err: part.length>1?'ambiguous':'none'};
+}
+/* Claude may wrap the JSON in prose or a code fence — take the outermost object. */
+function ctxParseFill(text){
+  const s=String(text||''); const a=s.indexOf('{'), b=s.lastIndexOf('}');
+  if(a<0||b<=a) return {err:'No block found — paste the whole thing Claude gave you, including the { } braces.'};
+  let obj; try{ obj=JSON.parse(s.slice(a,b+1)); }catch(e){ return {err:'That block is cut off or malformed — copy it again from Claude.'}; }
+  if(!obj||typeof obj!=='object'||Array.isArray(obj)) return {err:'That block isn’t in the Lodestar format.'};
+  return {obj};
+}
+function ctxImpAppend(prev, add){
+  const a=String(add==null?'':add).trim(); const p=String(prev==null?'':prev).trim();
+  if(!a) return p; if(!p) return a;
+  if(ctxImpNorm(p).indexOf(ctxImpNorm(a))>=0) return p;      // pasting the same block twice adds nothing
+  return p+(/[.!?]$/.test(p)?' ':'. ')+a;
+}
+function ctxImpNum(v, lo, hi, step){
+  if(v==null||v==='') return null; const n=Number(v); if(!isFinite(n)) return null;
+  const r=step?Math.round(n/step)*step:Math.round(n);
+  return Math.min(hi,Math.max(lo,r));
+}
+function ctxApplyFill(obj){
+  const rep={date:null, fields:[], notes:0, milestones:0, habits:0, unmatched:[], skipped:[]};
+  const dEl=document.getElementById('ctxDate'); const formDate=(dEl&&dEl.value)||'';
+  const date=(/^\d{4}-\d{2}-\d{2}$/.test(String(obj.date||'')))?String(obj.date):(formDate||ctxToday());
+  rep.date=date;
+  loadContextArr(); loadGoals(); loadHabits();
+  const stored=ctxFindDay(date);
+  const e=stored?JSON.parse(JSON.stringify(stored)):{date};
+  e.boxes=e.boxes||{}; e.esurf=Array.isArray(e.esurf)?e.esurf:[]; e.top3=Array.isArray(e.top3)?e.top3:[];
+
+  /* Anything typed on screen for this day but not yet saved counts as existing,
+     so the paste merges into it instead of the reload wiping it. */
+  if(formDate===date){
+    const v=id=>String((document.getElementById(id)||{}).value||'').trim();
+    ['context','decisions','friction'].forEach(f=>{ const fv=v('ctx'+f.charAt(0).toUpperCase()+f.slice(1)); if(fv) e[f]=fv; });
+    const t3=['1','2','3'].map(n=>v('ctxTop'+n)).filter(Boolean); if(t3.length) e.top3=t3;
+    try{ ctxHarvestNotes(); }catch(_){}
+    if(ctxDraft&&ctxDraft.date===date){ Object.keys(ctxDraft.notes).forEach(k=>{ const n=String(ctxDraft.notes[k]||'').trim(); if(n){ e.boxes[k]=n; } }); }
+    try{ document.querySelectorAll('[data-esurf]').forEach(el=>{ const k=el.getAttribute('data-esurf'); if(k&&String(e.boxes[k]||'').trim()&&e.esurf.indexOf(k)<0) e.esurf.push(k); }); }catch(_){}
+  }
+
+  [['momentum',1,10,0],['pressure',1,10,0],['energy',1,10,0],['sleep',0,24,0.25]].forEach(([k,lo,hi,st])=>{
+    const n=ctxImpNum(obj[k],lo,hi,st); if(n!=null){ e[k]=n; rep.fields.push(k); }
+  });
+  ['context','decisions','friction'].forEach(k=>{
+    if(obj[k]==null) return; const next=ctxImpAppend(e[k],obj[k]); if(next!==String(e[k]||'').trim()){ e[k]=next; rep.fields.push(k); }
+  });
+  if(Array.isArray(obj.top3)){
+    let added=0, dropped=0;
+    obj.top3.map(x=>String(x||'').trim()).filter(Boolean).forEach(t=>{
+      if(e.top3.some(x=>ctxImpNorm(x)===ctxImpNorm(t))) return;
+      if(e.top3.length<3){ e.top3.push(t); added++; } else dropped++;
+    });
+    if(added) rep.fields.push('top 3');
+    if(dropped) rep.skipped.push(dropped+' top-3 item'+(dropped>1?'s':'')+' (already 3 set)');
+  }
+
+  const active=goalsArr.filter(isActive);
+  const doneMilestone=(g,ref)=>{
+    const cps=(g.checkpoints||[]).filter(Boolean);
+    const r=ctxImpResolve(ref,cps,c=>c.text);
+    if(!r.item){ rep.unmatched.push('milestone “'+ref+'” on '+g.title+(r.err==='ambiguous'?' (ambiguous)':'')); return; }
+    const cp=r.item; if(cp.done||cp.manualDone) return;
+    if(cp.link){ cp.manualDone=true; } cp.done=true; rep.milestones++;
+  };
+  (Array.isArray(obj.goals)?obj.goals:[]).forEach(it=>{
+    if(!it) return;
+    const ref=it.id||it.goal||it.title;
+    const r=ctxImpResolve(ref,active,g=>g.title);
+    if(!r.item){ rep.unmatched.push('goal “'+ref+'”'+(r.err==='ambiguous'?' (ambiguous)':'')); return; }
+    const g=r.item;
+    if(it.note!=null&&String(it.note).trim()){
+      const before=String(e.boxes[g.id]||'').trim();
+      const next=ctxImpAppend(before,it.note);
+      if(next!==before){ e.boxes[g.id]=next; rep.notes++; }
+      /* the note was attributed to this goal on purpose, the same as typing it
+         into a surfaced box — so it can count without a block that day */
+      if(e.esurf.indexOf(g.id)<0) e.esurf.push(g.id);
+    }
+    const md=it.milestones_done||it.milestone_done;
+    (Array.isArray(md)?md:(md?[md]:[])).forEach(m=>doneMilestone(g,m));
+  });
+  (Array.isArray(obj.milestones_done)?obj.milestones_done:[]).forEach(it=>{
+    if(!it) return;
+    const r=ctxImpResolve(it.goal_id||it.goal,active,g=>g.title);
+    if(!r.item){ rep.unmatched.push('goal “'+(it.goal_id||it.goal)+'”'+(r.err==='ambiguous'?' (ambiguous)':'')); return; }
+    doneMilestone(r.item, it.id||it.milestone);
+  });
+
+  (Array.isArray(obj.habits)?obj.habits:[]).forEach(h=>{
+    const ref=(h&&typeof h==='object')?(h.id||h.habit||h.name):h;
+    const r=ctxImpResolve(ref,habitsArr,x=>x.name);
+    if(!r.item){ rep.unmatched.push('habit “'+ref+'”'+(r.err==='ambiguous'?' (ambiguous)':'')); return; }
+    const hb=r.item; hb.ticks=hb.ticks||{};
+    if(hb.ticks[date]!==1){ hb.ticks[date]=1; rep.habits++; }
+  });
+
+  e.updated=Date.now();
+  const i=contextArr.findIndex(x=>x.date===date);
+  if(i>=0) contextArr[i]=e; else contextArr.push(e);
+  saveContextArr(); saveHabits(); saveGoals();
+  try{ recomputeGoals(); }catch(_){}
+  return rep;
+}
+function ctxFillSummary(rep){
+  const bits=[];
+  if(rep.fields.length) bits.push(rep.fields.length+' field'+(rep.fields.length>1?'s':''));
+  if(rep.notes) bits.push(rep.notes+' goal note'+(rep.notes>1?'s':''));
+  if(rep.milestones) bits.push(rep.milestones+' milestone'+(rep.milestones>1?'s':'')+' done');
+  if(rep.habits) bits.push(rep.habits+' habit'+(rep.habits>1?'s':''));
+  return bits.length?bits.join(' · '):'nothing new';
+}
+function ctxFillFromClaude(){
+  const ta=document.getElementById('ctxFillText'); const out=document.getElementById('ctxFillResult');
+  const say=(cls,html)=>{ if(out){ out.className='note show '+cls; out.innerHTML=html; } };
+  const p=ctxParseFill(ta?ta.value:'');
+  if(p.err){ say('err',esc(p.err)); return; }
+  let rep; try{ rep=ctxApplyFill(p.obj); }catch(e){ say('err','Couldn’t apply that block — nothing was changed.'); return; }
+  const dEl=document.getElementById('ctxDate'); if(dEl) dEl.value=rep.date;
+  try{ ctxLoadDay(); }catch(_){}
+  try{ renderDash(); }catch(_){}
+  let html='Filled '+esc(ctxFmtDate(rep.date))+' · '+esc(ctxFillSummary(rep));
+  if(rep.unmatched.length) html+='<br>Not matched — add these by hand: '+rep.unmatched.map(esc).join('; ');
+  if(rep.skipped.length) html+='<br>Skipped: '+rep.skipped.map(esc).join('; ');
+  say(rep.unmatched.length?'warn':'ok',html);
+  if(ta&&!rep.unmatched.length) ta.value='';
+  try{ soctoast('Filled '+ctxFillSummary(rep)+(rep.unmatched.length?' · '+rep.unmatched.length+' not matched':'')); }catch(_){}
+}
+/* What Claude needs to know to write a block that lands: today's date, the ids
+   and exact names of every active goal and open milestone, the keywords that
+   make each link count, and the habit names. */
+function ctxFillKit(){
+  loadGoals(); loadHabits();
+  const date=((document.getElementById('ctxDate')||{}).value)||ctxToday();
+  const kw=lk=>(lk&&lk.src==='mention'&&lk.keywords&&lk.keywords.length)?(' — log keywords: '+lk.keywords.join(', ')):'';
+  let t='LODESTAR LOG KIT — '+date+'\n';
+  t+='When I describe my day, turn it into ONE Lodestar block in the format below.\n';
+  t+='Only include what I actually said. Never invent ratings, notes, habits or milestones.\n';
+  t+='Refer to goals, milestones and habits by the [id] shown. In a goal note, use one of its log keywords if it truthfully fits, so the link counts.\n';
+  t+='Only put a milestone in milestones_done if I clearly said it is finished.\n\n';
+  t+='GOALS\n';
+  goalsArr.filter(isActive).forEach(g=>{
+    t+='['+g.id+'] '+g.title+kw(g.link)+'\n';
+    (g.checkpoints||[]).filter(c=>c&&!c.done&&!c.manualDone).forEach(c=>{ t+='    milestone ['+c.id+'] '+c.text+kw(c.link)+'\n'; });
+  });
+  t+='\nHABITS\n';
+  (habitsArr||[]).forEach(h=>{ t+='['+h.id+'] '+h.name+'\n'; });
+  t+='\nFORMAT (omit any field I didn’t give you):\n';
+  t+='{"lodestar":1,"date":"'+date+'","momentum":7,"pressure":5,"energy":6,"sleep":7.5,\n';
+  t+=' "context":"what the day was about","decisions":"what I decided and why","friction":"what got in the way",\n';
+  t+=' "top3":["tomorrow priority"],\n';
+  t+=' "goals":[{"id":"<goal id>","note":"what I did toward it","milestones_done":["<milestone id>"]}],\n';
+  t+=' "habits":["<habit id>"]}\n';
+  return t;
+}
+function ctxCopyFillKit(){ copyToClip(ctxFillKit(),'Copied your goals & habits — paste into Claude, then talk through your day.'); }
 function ctxRenderAdherence(date){
   const host=document.getElementById('ctxAdherence'); if(!host) return;
   const bl=blocksForDate(date).filter(b=>!b.allDay);
