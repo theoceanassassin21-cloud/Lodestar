@@ -24,7 +24,7 @@ const H=()=>mkEl('ctxGoalBoxes').innerHTML;
 console.log('── the actual complaint: boxes while you type ──');
 blank();
 t('nothing surfaced on a blank day', !/data-notebox="gStoic"/.test(H()));
-let h=type('ctxContext','journal use for the situation with alex');
+let h=type('ctxContext','journal use for the situation with a teammate');
 t('box appears from unsaved context', /data-notebox="gStoic"/.test(h));
 t('nothing was saved to get there', (read(KEYS.days)||[]).length===0);
 t('it says what it picked up', /picked up: /.test(h));

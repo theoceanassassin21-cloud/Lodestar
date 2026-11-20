@@ -29,7 +29,7 @@ t('instead of doomscroll = a win', sc('phone','watch video instead of doomscroll
 t('less phone pickups = a win', sc('phone','less phone pickups').score>=3);
 t('plain phone distraction = no credit', sc('phone','phone distraction').score===0);
 console.log('── the open/suggest rule ──');
-t('no strong trigger can never open', tier(sc('stoicism','calmed contemplating lost bad news alex frustrated tilted').score)==='suggest');
+t('no strong trigger can never open', tier(sc('stoicism','calmed contemplating lost bad news teammate frustrated tilted').score)==='suggest');
 t('one strong trigger opens', tier(sc('stoicism','journaled').score)==='open');
 t('empty text scores nothing', sc('stoicism','').score===0);
 console.log('── clause boundaries ──');
@@ -38,10 +38,10 @@ t('period stops negation reaching the next sentence', sc('stoicism','didnt work 
 t('negation still works inside one clause', sc('reading','didnt read today').score<3);
 t('clause marker never matches a real term', ctxFindTerm(ctxTok('a . b'),'read').length===0);
 console.log('── the six labelled days ──');
-[['Aug 19','stoicism','open','work in morning for dad, journal use for situation . situation with alex but resolved it'],
- ['Aug 4','stoicism','suggest','friction with alex and faile dto use stoicism let emotions have say during event'],
- ['Jul 27','stoicism','suggest','alex doing weed, trusting her to be okay but getting over the friction of letting the person im seeing do that'],
- ['Aug 16','stoicism','suggest','calmed for game and played well, then more contemplating later about girls and how im not the man i want to be yet'],
+[['Aug 19','stoicism','open','morning shift, journal use for situation . situation with a teammate but resolved it'],
+ ['Aug 4','stoicism','suggest','friction with a friend and faile dto use stoicism let emotions have say during event'],
+ ['Jul 27','stoicism','suggest','a friend made a call i disagreed with, trusting them to be okay but getting over it'],
+ ['Aug 16','stoicism','suggest','calmed for game and played well, then more contemplating later about how i can be better'],
  ['Aug 5','reading','open','work, system building, chill time, spa, read . decided to stay in and get a spa done and red instead of going out'],
  ['Jul 26','recovery','open','slept in to catch up on sleep, recovvery sauna and ice bath, hockey']
 ].forEach(([d,id,want,txt])=>t(`${d} ${id} -> ${want}`, tier(sc(id,txt).score)===want));
