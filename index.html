@@ -312,6 +312,8 @@
   .cgc-why{font-size:10px;color:var(--muted);margin-top:3px;font-style:italic;letter-spacing:.02em}
   .cgc-x{position:absolute;top:6px;right:7px;background:none;border:none;color:var(--dim);font-size:15px;line-height:1;cursor:pointer;padding:2px 5px;border-radius:2px}
   .cgc-x:hover{color:var(--red);background:rgba(158,107,107,.1)}
+  .sync-banner{display:none;margin:0 0 14px;padding:10px 14px;border:1px solid #4a2f2f;background:#150e0e;color:var(--red);font-family:'DM Mono',monospace;font-size:11px;line-height:1.5;border-radius:3px}
+  .sync-banner.show{display:block}
   .ctx-fill-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}
   .ctx-fill-actions .btn{font-size:10px;padding:8px 13px}
   .ctx-fill .note.warn{display:block;color:var(--gold)}
@@ -903,6 +905,7 @@
   </section>
 
   <!-- GOALS -->
+  <div class="sync-banner" id="syncBanner"></div>
   <section class="view" id="view-goal">
     <div class="habits-section">
       <div class="habits-header" onclick="toggleHabits()">
@@ -1516,47 +1519,158 @@ function syncSetStatus(cls, txt){
 }
 function syncSnapshot(){ const data={}; allAppKeys().forEach(k=>{ if(k.indexOf('lodestar:sync:')===0) return; const v=localStorage.getItem(k); if(v!=null) data[k]=v; }); return data; }
 function syncApplySnapshot(data){ if(!data||typeof data!=='object') return 0; syncApplying=true; let n=0; try{ Object.keys(data).forEach(k=>{ if(typeof data[k]==='string'){ localStorage.setItem(k,data[k]); n++; } }); } finally{ syncApplying=false; } return n; }
-async function syncPull(){
-  if(!syncOn()) return;
-  try{
-    syncSetStatus('sync','syncing…');
-    const r=await fetch(SYNC_URL+'/rest/v1/lodestar_data?id=eq.'+encodeURIComponent(SYNC_PASS)+'&select=blob,updated_at',{headers:syncHeaders()});
-    if(!r.ok) throw new Error('HTTP '+r.status);
-    const rows=await r.json();
-    if(rows && rows.length && rows[0].blob){
-      const remoteTs=Date.parse(rows[0].updated_at)||0;
-      const localTs=parseInt(localStorage.getItem(SYNC_TS_KEY)||'0',10);
-      if(remoteTs>localTs){
-        syncApplySnapshot(JSON.parse(rows[0].blob));
-        localStorage.setItem(SYNC_TS_KEY, String(remoteTs));
-        try{ blkMigrateToMonday(); recomputeGoals(); }catch(_){}
-        try{ show(currentView); }catch(_){ try{ renderDash(); }catch(__){} }
-      }
+/* ---- merge sync ----
+   Every device keeps its own full copy. Sync used to replace a device's copy with
+   the cloud's whole snapshot whenever the cloud looked newer, so a device that had
+   been offline (or a paused Supabase project, Oct-Nov 2026) silently lost
+   everything it saved in the meantime. Now the two copies are merged record by
+   record, so a pull never throws away anything a device holds:
+   - lists of records merge by id (daily logs by date); when both sides have the
+     same record, the one edited more recently (_m) wins, otherwise this device's;
+   - habit ticks are unioned, so a tick made on either device survives;
+   - a record deleted on one device is remembered in lodestar:tomb so the other
+     device's copy doesn't bring it back;
+   - anything else (settings, lexicon) keeps this device's value. */
+const SYNC_TOMB_KEY='lodestar:tomb', SYNC_OK_KEY='lodestar:sync:ok';
+const SYNC_IDF={'lodestar:days':'date'};
+let syncFails=0;
+function syncTracked(k){ k=String(k||''); return k===KEYS.goals||k===KEYS.decade||k===KEYS.habits||k===KEYS.sjEntries||k===KEYS.journal||k===KEYS.days||k===KEYS.cats||k.indexOf(WK_PREFIX)===0; }
+function syncIdOf(k,x){ return x&&typeof x==='object'?x[SYNC_IDF[k]||'id']:undefined; }
+function syncParse(v){ if(typeof v!=='string') return v; try{ return JSON.parse(v); }catch(_){ return undefined; } }
+function syncItemTime(x){ return (x&&(x._m||x.updated))||0; }
+function syncStrip(x){ if(!x||typeof x!=='object') return JSON.stringify(x); const c=Object.assign({},x); delete c._m; return JSON.stringify(c); }
+/* Stamp what changed and remember what was deleted. Runs on every local save, so
+   the merge always knows which device's copy of a record is newer. */
+function syncTrack(k, prevStr, nextStr){
+  if(!syncTracked(k)) return null;
+  const prev=syncParse(prevStr), next=syncParse(nextStr);
+  if(!Array.isArray(next)) return null;
+  const now=Date.now(), before=new Map();
+  (Array.isArray(prev)?prev:[]).forEach(x=>{ const id=syncIdOf(k,x); if(id!=null) before.set(id,x); });
+  let stamped=false;
+  const out=next.map(x=>{
+    const id=syncIdOf(k,x); if(id==null||!x||typeof x!=='object') return x;
+    const p=before.get(id); before.delete(id);
+    if(p && syncStrip(p)===syncStrip(x)){
+      if(p._m && x._m!==p._m){ stamped=true; return Object.assign({},x,{_m:p._m}); }
+      return x;
     }
-    syncSetStatus('synced','synced '+syncStamp());
-  }catch(e){ syncSetStatus('error','sync error — retrying'); }
+    stamped=true; return Object.assign({},x,{_m:now});
+  });
+  if(before.size){
+    const t=syncParse(localStorage.getItem(SYNC_TOMB_KEY))||{}; t[k]=t[k]||{};
+    before.forEach((_,id)=>{ t[k][id]=now; });
+    syncTombSave(t);
+  }
+  return stamped?JSON.stringify(out):null;
 }
-async function syncPush(){
+function syncTombSave(t){
+  const cut=Date.now()-120*86400000;            // forget deletions after 4 months
+  Object.keys(t).forEach(k=>{ Object.keys(t[k]||{}).forEach(id=>{ if(t[k][id]<cut) delete t[k][id]; }); if(!Object.keys(t[k]||{}).length) delete t[k]; });
+  syncRawSet(SYNC_TOMB_KEY, JSON.stringify(t));
+}
+let syncRawSet=(k,v)=>localStorage.setItem(k,v);
+function syncMergeTombs(a,b){
+  const out={}; [a||{},b||{}].forEach(t=>Object.keys(t).forEach(k=>{ out[k]=out[k]||{}; Object.keys(t[k]||{}).forEach(id=>{ out[k][id]=Math.max(out[k][id]||0,t[k][id]); }); }));
+  return out;
+}
+function syncMergeList(k, loc, rem, tomb){
+  const dead=(tomb&&tomb[k])||{};
+  const alive=x=>{ const id=syncIdOf(k,x); return id==null || !dead[id] || syncItemTime(x)>dead[id]; };
+  const out=[], at=new Map();
+  loc.forEach(x=>{ if(!alive(x)) return; const id=syncIdOf(k,x); if(id!=null){ if(at.has(id)) return; at.set(id,out.length); } out.push(x); });
+  rem.forEach(x=>{
+    if(!alive(x)) return;
+    const id=syncIdOf(k,x);
+    if(id==null){ const s=JSON.stringify(x); if(!out.some(y=>JSON.stringify(y)===s)) out.push(x); return; }
+    if(!at.has(id)){ at.set(id,out.length); out.push(x); return; }
+    const i=at.get(id), l=out[i];
+    let win=syncItemTime(x)>syncItemTime(l)?x:l, lose=win===x?l:x;
+    if(k===KEYS.habits && win && lose && (win.ticks||lose.ticks)) win=Object.assign({},win,{ticks:Object.assign({},lose.ticks||{},win.ticks||{})});
+    out[i]=win;
+  });
+  return out;
+}
+/* local and remote are snapshots: { storageKey: storedString } */
+function syncMerge(local, remote){
+  local=local||{}; remote=remote||{};
+  const tomb=syncMergeTombs(syncParse(local[SYNC_TOMB_KEY]), syncParse(remote[SYNC_TOMB_KEY]));
+  const out={};
+  new Set([...Object.keys(local),...Object.keys(remote)]).forEach(k=>{
+    if(k===SYNC_TOMB_KEY) return;
+    const L=local[k], R=remote[k];
+    if(R===undefined){ out[k]=L; return; }
+    if(L===undefined){
+      const r=syncParse(R);
+      out[k]=(Array.isArray(r)&&syncTracked(k))?JSON.stringify(syncMergeList(k,[],r,tomb)):R; return;
+    }
+    if(L===R){ out[k]=L; return; }
+    const l=syncParse(L), r=syncParse(R);
+    if(Array.isArray(l)&&Array.isArray(r)&&syncTracked(k)) out[k]=JSON.stringify(syncMergeList(k,l,r,tomb));
+    else out[k]=L;
+  });
+  if(Object.keys(tomb).length) out[SYNC_TOMB_KEY]=JSON.stringify(tomb);
+  return out;
+}
+function syncSame(a,b){ const ka=Object.keys(a), kb=Object.keys(b||{}); return ka.length===kb.length && ka.every(k=>b[k]===a[k]); }
+function syncApplyMerged(merged){
+  const cur=syncSnapshot(); let n=0; syncApplying=true;
+  try{ Object.keys(merged).forEach(k=>{ if(cur[k]!==merged[k]){ localStorage.setItem(k,merged[k]); n++; } }); }
+  finally{ syncApplying=false; }
+  return n;
+}
+function syncRefreshViews(){
+  try{ blkMigrateToMonday(); recomputeGoals(); }catch(_){}
+  /* don't redraw under someone mid-typing — the data is saved, the screen catches up on the next tap */
+  const a=document.activeElement; const typing=a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName||'');
+  if(typing) return;
+  try{ show(currentView); }catch(_){ try{ renderDash(); }catch(__){} }
+}
+function syncBanner(){
+  const el=document.getElementById('syncBanner'); if(!el) return;
+  const ok=parseInt(localStorage.getItem(SYNC_OK_KEY)||'0',10);
+  const stale=ok && (Date.now()-ok)>6*3600000;
+  if(syncOn() && syncFails>=3 && (stale||!ok)){
+    el.textContent='Cloud sync isn’t working'+(ok?' — last synced '+new Date(ok).toLocaleDateString([], {month:'short',day:'numeric'}):'')+'. Changes are only being saved on this device.';
+    el.classList.add('show');
+  } else el.classList.remove('show');
+}
+async function syncRun(){
   if(!syncOn()||syncBusy) return; syncBusy=true;
   try{
-    syncSetStatus('sync','saving…');
-    const ts=new Date();
-    const body=JSON.stringify({id:SYNC_PASS, blob:JSON.stringify(syncSnapshot()), updated_at:ts.toISOString()});
-    const r=await fetch(SYNC_URL+'/rest/v1/lodestar_data',{method:'POST', headers:Object.assign({'Prefer':'resolution=merge-duplicates,return=minimal'},syncHeaders()), body});
+    syncSetStatus('sync','syncing…');
+    const r=await fetch(SYNC_URL+'/rest/v1/lodestar_data?id=eq.'+encodeURIComponent(SYNC_PASS)+'&select=blob',{headers:syncHeaders()});
     if(!r.ok) throw new Error('HTTP '+r.status);
-    localStorage.setItem(SYNC_TS_KEY, String(ts.getTime()));
+    const rows=await r.json();
+    const remote=(rows&&rows.length&&rows[0].blob)?JSON.parse(rows[0].blob):null;
+    const merged=syncMerge(syncSnapshot(), remote||{});
+    if(syncApplyMerged(merged)) syncRefreshViews();
+    if(!remote || !syncSame(merged,remote)){
+      const body=JSON.stringify({id:SYNC_PASS, blob:JSON.stringify(merged), updated_at:new Date().toISOString()});
+      const w=await fetch(SYNC_URL+'/rest/v1/lodestar_data',{method:'POST', headers:Object.assign({'Prefer':'resolution=merge-duplicates,return=minimal'},syncHeaders()), body});
+      if(!w.ok) throw new Error('HTTP '+w.status);
+    }
+    syncFails=0; syncRawSet(SYNC_OK_KEY, String(Date.now()));
     syncSetStatus('synced','synced '+syncStamp());
-  }catch(e){ syncSetStatus('error','sync error — will retry'); }
-  finally{ syncBusy=false; }
+  }catch(e){ syncFails++; syncSetStatus('error','sync error — retrying'); }
+  finally{ syncBusy=false; syncBanner(); }
 }
-function syncOnChange(key){ if(syncApplying||!syncOn()) return; if(String(key).indexOf('lodestar:sync:')===0) return; clearTimeout(syncTimer); syncTimer=setTimeout(syncPush, 1500); }
-function syncNow(){ if(!syncOn()){ alert('Sync isn\u2019t set up yet — add your Supabase values to the file.'); return; } syncPull().then(syncPush); }
+function syncPull(){ return syncRun(); }
+function syncPush(){ return syncRun(); }
+function syncOnChange(key){ if(syncApplying||!syncOn()) return; if(String(key).indexOf('lodestar:sync:')===0||key===SYNC_TOMB_KEY) return; clearTimeout(syncTimer); syncTimer=setTimeout(syncRun, 1500); }
+function syncNow(){ if(!syncOn()){ alert('Sync isn’t set up yet — add your Supabase values to the file.'); return; } syncRun(); }
 function syncInit(){
   if(!syncOn()){ syncSetStatus('local','offline'); return; }
   const _set=localStorage.setItem.bind(localStorage);
-  localStorage.setItem=function(k,v){ _set(k,v); try{ syncOnChange(k); }catch(_){} };
-  syncPull();
-  setInterval(()=>{ if(!syncBusy) syncPull(); }, 60000);
+  syncRawSet=_set;
+  localStorage.setItem=function(k,v){
+    let val=v;
+    if(!syncApplying){ try{ const s=syncTrack(k, localStorage.getItem(k), v); if(s!=null) val=s; }catch(_){} }
+    _set(k,val);
+    try{ syncOnChange(k); }catch(_){}
+  };
+  syncRun();
+  setInterval(()=>{ if(!syncBusy) syncRun(); }, 60000);
 }
 function weekKeys(){ const out=[]; for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.startsWith(WK_PREFIX)) out.push(k); } return out; }
 function hasData(){ return read(KEYS.goals)!==null || weekKeys().length>0 || read(KEYS.sjEntries)!==null; }
