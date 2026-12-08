@@ -312,6 +312,11 @@
   .cgc-why{font-size:10px;color:var(--muted);margin-top:3px;font-style:italic;letter-spacing:.02em}
   .cgc-x{position:absolute;top:6px;right:7px;background:none;border:none;color:var(--dim);font-size:15px;line-height:1;cursor:pointer;padding:2px 5px;border-radius:2px}
   .cgc-x:hover{color:var(--red);background:rgba(158,107,107,.1)}
+  .lk-set select{max-width:100%;min-width:0}
+  .tl-custom{display:none;align-items:center;gap:10px;margin-top:7px}
+  .tl-custom.show{display:flex}
+  .tl-custom .form-input{max-width:110px}
+  .tl-hint{font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:.04em}
   .sync-banner{display:none;margin:0 0 14px;padding:10px 14px;border:1px solid #4a2f2f;background:#150e0e;color:var(--red);font-family:'DM Mono',monospace;font-size:11px;line-height:1.5;border-radius:3px}
   .sync-banner.show{display:block}
   .ctx-fill-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}
@@ -975,7 +980,7 @@
           </select>
         </div>
         <div class="form-group"><label class="form-label">Timeline</label>
-          <select class="form-select" id="fTier">
+          <select class="form-select" id="fTier" onchange="tlToggle('fTier')">
             <option value="weekly">Weekly</option>
             <optgroup label="Counts as Monthly">
               <option value="monthly">Monthly · 30 days</option>
@@ -987,7 +992,11 @@
               <option value="6mo">6 months</option>
               <option value="9mo">9 months</option>
             </optgroup>
+            <optgroup label="Custom">
+              <option value="custom">Custom days</option>
+            </optgroup>
           </select>
+          <div class="tl-custom" id="fTierCustom"><input class="form-input" type="number" id="fTierDays" min="1" max="730" inputmode="numeric" placeholder="days" oninput="tlHint('fTier')"><span class="tl-hint" id="fTierHint"></span></div>
         </div>
         <div class="form-group"><label class="form-label">Manual progress %</label><input class="form-input" id="fProgress" type="number" min="0" max="100" placeholder="0"></div>
         <div class="form-group span2"><label class="form-label">Description (optional)</label><textarea class="form-textarea" id="fDesc" placeholder="Why this matters. What winning looks like."></textarea></div>
@@ -1287,23 +1296,28 @@
       <div class="sub">Have a goals chat write the goals you decide on in the format below, then paste each tier into its box to add them all at once.</div>
 
       <div class="goal-box">
-        <div class="gb-head"><h4>Weekly</h4></div>
+        <div class="gb-head"><h4>Weekly</h4>
+          <select class="form-select" id="reviewGoalWeeklyTL" onchange="tlToggle('reviewGoalWeeklyTL')"><option value="weekly">Weekly · 7d</option><option value="custom">Custom days</option></select>
+        </div>
+        <div class="tl-custom" id="reviewGoalWeeklyTLCustom"><input class="form-input" type="number" id="reviewGoalWeeklyTLDays" min="1" max="730" inputmode="numeric" placeholder="days" oninput="tlHint('reviewGoalWeeklyTL')"><span class="tl-hint" id="reviewGoalWeeklyTLHint"></span></div>
         <textarea class="form-textarea paste-area" id="reviewGoalWeekly" placeholder="3 solo technical sessions | Athletic | Wall passing; weak-foot finishing | training x3"></textarea>
-        <div class="paste-foot"><button class="btn" onclick="reviewImportGoals('reviewGoalWeekly',null,'weekly')">Add weekly goals</button></div>
+        <div class="paste-foot"><button class="btn" onclick="reviewImportGoals('reviewGoalWeekly','reviewGoalWeeklyTL','weekly')">Add weekly goals</button></div>
       </div>
 
       <div class="goal-box">
         <div class="gb-head"><h4>Monthly</h4>
-          <select class="form-select" id="reviewGoalMonthlyTL"><option value="monthly">Monthly · 30d</option><option value="60d">60 days</option><option value="90d">90 days</option></select>
+          <select class="form-select" id="reviewGoalMonthlyTL" onchange="tlToggle('reviewGoalMonthlyTL')"><option value="monthly">Monthly · 30d</option><option value="60d">60 days</option><option value="90d">90 days</option><option value="custom">Custom days</option></select>
         </div>
+        <div class="tl-custom" id="reviewGoalMonthlyTLCustom"><input class="form-input" type="number" id="reviewGoalMonthlyTLDays" min="1" max="730" inputmode="numeric" placeholder="days" oninput="tlHint('reviewGoalMonthlyTL')"><span class="tl-hint" id="reviewGoalMonthlyTLHint"></span></div>
         <textarea class="form-textarea paste-area" id="reviewGoalMonthly" placeholder="Close first Northmark client | Business | Outreach list; 3 proposals; 1 signed |"></textarea>
         <div class="paste-foot"><button class="btn" onclick="reviewImportGoals('reviewGoalMonthly','reviewGoalMonthlyTL','monthly')">Add monthly goals</button></div>
       </div>
 
       <div class="goal-box">
         <div class="gb-head"><h4>Yearly</h4>
-          <select class="form-select" id="reviewGoalYearlyTL"><option value="yearly">Yearly · 12mo</option><option value="6mo">6 months</option><option value="9mo">9 months</option></select>
+          <select class="form-select" id="reviewGoalYearlyTL" onchange="tlToggle('reviewGoalYearlyTL')"><option value="yearly">Yearly · 12mo</option><option value="6mo">6 months</option><option value="9mo">9 months</option><option value="custom">Custom days</option></select>
         </div>
+        <div class="tl-custom" id="reviewGoalYearlyTLCustom"><input class="form-input" type="number" id="reviewGoalYearlyTLDays" min="1" max="730" inputmode="numeric" placeholder="days" oninput="tlHint('reviewGoalYearlyTL')"><span class="tl-hint" id="reviewGoalYearlyTLHint"></span></div>
         <textarea class="form-textarea paste-area" id="reviewGoalYearly" placeholder="Contact McMaster coach + earn a trial | Athletic | Email coach; send reel; attend ID camp |"></textarea>
         <div class="paste-foot"><button class="btn" onclick="reviewImportGoals('reviewGoalYearly','reviewGoalYearlyTL','yearly')">Add yearly goals</button></div>
       </div>
@@ -1825,7 +1839,8 @@ function sessionOptsGrouped(sel,labels){
 function timelineOptsGrouped(sel){
   const by={weekly:'Short',monthly:'Medium',yearly:'Long'};
   return ['weekly','monthly','yearly'].map(tier=>optGrp(by[tier],
-    TIMELINES.filter(t=>t.tier===tier).map(t=>optOne(t.v,t.label,t.v===sel)).join(''))).join('');
+    TIMELINES.filter(t=>t.tier===tier).map(t=>optOne(t.v,t.label,t.v===sel)).join(''))).join('')
+    + optGrp('Custom', optOne('custom','Custom days', sel==='custom'));
 }
 const TIER_LABELS={weekly:'Weekly',monthly:'Monthly',yearly:'Yearly',decade:'Decade'};
 const TIER_ORDER=['weekly','monthly','yearly','decade'];
@@ -1840,15 +1855,68 @@ const TIMELINES=[
   {v:'9mo',    label:'9 months', tier:'yearly',  days:273}
 ];
 const TIMELINE_MAP=Object.fromEntries(TIMELINES.map(t=>[t.v,t]));
-function goalTimeline(g){ return (g&&g.timeline&&TIMELINE_MAP[g.timeline])?g.timeline:((g&&g.tier)||'monthly'); }
-function goalTimelineLabel(g){ const tl=TIMELINE_MAP[goalTimeline(g)]; return tl?tl.label:((g&&g.tier)||''); }
-function goalTier(g){ const tl=TIMELINE_MAP[goalTimeline(g)]; return (tl&&tl.tier)||((g&&g.tier&&g.tier.toLowerCase())||'monthly'); }
+function goalTimeline(g){ if(isCustomGoal(g)) return 'custom'; return (g&&g.timeline&&TIMELINE_MAP[g.timeline])?g.timeline:((g&&g.tier)||'monthly'); }
+function goalTimelineLabel(g){ if(isCustomGoal(g)) return g.customDays+' day'+(g.customDays===1?'':'s'); const tl=TIMELINE_MAP[goalTimeline(g)]; return tl?tl.label:((g&&g.tier)||''); }
+function goalTier(g){ if(isCustomGoal(g)) return tierForDays(g.customDays); const tl=TIMELINE_MAP[goalTimeline(g)]; return (tl&&tl.tier)||((g&&g.tier&&g.tier.toLowerCase())||'monthly'); }
+/* ---- custom-length goals ----
+   Presets run from the moment a goal is made: Weekly = created + 7 days. That
+   goes wrong when a week is planned late, e.g. goals made on Tuesday stay live
+   until the next Tuesday. A custom goal runs a set number of whole days instead:
+   day 1 is the day it's made, and it goes offline at midnight after its last
+   day. 6 days made on Tuesday covers Tue-Sun. Its links and pace count inside
+   those days, not the calendar week. */
+const CUSTOM_MAX_DAYS=730;
+function customDaysOk(n){ return typeof n==='number' && Number.isInteger(n) && n>=1 && n<=CUSTOM_MAX_DAYS; }
+function isCustomGoal(g){ return !!g && g.timeline==='custom' && customDaysOk(g.customDays); }
+/* which tab a custom goal sits on: up to 10 days reads as a week, up to ~4 months as monthly */
+function tierForDays(n){ return n<=10?'weekly':(n<=120?'monthly':'yearly'); }
+function dayStart(t){ const d=new Date(t); d.setHours(0,0,0,0); return d.getTime(); }
+function customStart(g){ return dayStart(g.created||Date.now()); }
+function customEnd(g){ const d=new Date(customStart(g)); d.setDate(d.getDate()+g.customDays); return d.getTime(); }
+function goalWindow(g){ if(isCustomGoal(g)) return {start:customStart(g), end:customEnd(g)}; return goalTier(g)==='weekly'?currentWeek():null; }
+function goalScopeWord(g){ return isCustomGoal(g)?('in its '+g.customDays+' day'+(g.customDays===1?'':'s')):(goalTier(g)==='weekly'?'this week':'total'); }
+/* every timeline dropdown can be "custom"; these keep its days field in step */
+function tlCustomHtml(selId, days, show){
+  return '<div class="tl-custom'+(show?' show':'')+'" id="'+selId+'Custom"><input class="form-input" type="number" id="'+selId+'Days" min="1" max="'+CUSTOM_MAX_DAYS+'" inputmode="numeric" placeholder="days" value="'+(days||'')+'" oninput="tlHint(\''+selId+'\')"><span class="tl-hint" id="'+selId+'Hint"></span></div>';
+}
+function tlToggle(selId){
+  const s=document.getElementById(selId), box=document.getElementById(selId+'Custom');
+  if(box) box.classList.toggle('show', !!s && s.value==='custom');
+  tlHint(selId);
+}
+function tlLastDay(days, from){ const d=new Date(dayStart(from||Date.now())); d.setDate(d.getDate()+days-1); return d.toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'}); }
+function tlHint(selId){
+  const h=document.getElementById(selId+'Hint'); if(!h) return;
+  const s=document.getElementById(selId);
+  const n=parseInt((document.getElementById(selId+'Days')||{}).value,10);
+  const from=parseInt((s&&s.dataset&&s.dataset.from)||'',10)||Date.now();
+  h.textContent=(s&&s.value==='custom'&&customDaysOk(n))?('last day '+tlLastDay(n,from)):'';
+}
+function tlRead(selId, fallback){
+  const s=document.getElementById(selId); const v=(s&&s.value)||fallback;
+  if(v!=='custom') return {timeline:v};
+  const n=parseInt((document.getElementById(selId+'Days')||{}).value,10);
+  if(!customDaysOk(n)) return {error:'Set how many days the goal runs (1–'+CUSTOM_MAX_DAYS+').'};
+  return {timeline:'custom', customDays:n};
+}
+function tlApply(g, tr){
+  g.timeline=tr.timeline;
+  if(tr.timeline==='custom'){ g.customDays=tr.customDays; g.tier=tierForDays(tr.customDays); }
+  else { delete g.customDays; g.tier=(TIMELINE_MAP[tr.timeline]||{tier:'monthly'}).tier; }
+}
+/* "6", "6d", "6 days" in a pasted goal line */
+function reviewDays(v){ const m=/^\s*(\d{1,3})\s*(d|day|days)?\s*$/i.exec(String(v==null?'':v)); if(!m) return null; const n=parseInt(m[1],10); return customDaysOk(n)?n:null; }
+
 function isActive(g){ return !!g && !g.completed && !g.incomplete; }
 function goalPace(g){
   if(!isActive(g)) return null;
   const progress=calcProgress(g);
   let elapsed, daysLeft, span;
-  if(goalTier(g)==='weekly'){
+  if(isCustomGoal(g)){
+    span=g.customDays; const s0=customStart(g), e0=customEnd(g);
+    elapsed=Math.max(0,Math.min(100,Math.round((Date.now()-s0)/(e0-s0)*100)));
+    daysLeft=Math.max(0,Math.ceil((e0-Date.now())/86400000));
+  } else if(goalTier(g)==='weekly'){
     const w=currentWeek(); span=7;
     const gone=(Date.now()-w.start)/86400000;
     elapsed=Math.max(0,Math.min(100,Math.round(gone/7*100)));
@@ -2163,26 +2231,31 @@ function reviewImportBlocks(){
   res.textContent=`Staged ${out.length} block${out.length!==1?'s':''} in ${next?'next':'this'} week's tray${skipped?` · ${skipped} skipped`:''}. Open Blocks${next?' and tap › to next week':''}, then drag them onto the calendar.`;
   try{ if(typeof blkRender==='function'&&document.getElementById('view-block').classList.contains('on')) blkRender(); renderDash(); }catch(e){}
 }
-function reviewParseGoals(text, timeline){
-  const tier=(TIMELINE_MAP[timeline]||{tier:'monthly'}).tier; const out=[]; let skipped=0;
+function reviewParseGoals(text, timeline, customDays){
+  const out=[]; let skipped=0, badDays=0;
   reviewLines(text).forEach(line=>{
     const f=line.split('|').map(s=>s.trim()); if((f[0]||'').toLowerCase()==='title') return;
     const title=f[0]; if(!title){ skipped++; return; }
     const cat=reviewGoalCat(f[1]); const cps=(f[2]||'').split(';').map(s=>s.trim()).filter(Boolean).map(t=>({text:t,done:false})); const link=reviewGoalLink(f[3]||'');
-    const g={id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),title,cat,tier,timeline,desc:'',progress:0,manualBase:0,checkpoints:cps,completed:false,created:Date.now(),link:link||null};
-    g.progress=calcProgress(g); out.push(g);
+    /* optional 5th column: an exact number of days for this one goal */
+    const rawDays=(f[4]||'').trim(); const days=rawDays?reviewDays(rawDays):null; if(rawDays&&days==null) badDays++;
+    const tr = days!=null ? {timeline:'custom',customDays:days} : (timeline==='custom'?{timeline:'custom',customDays}:{timeline});
+    const g={id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),title,cat,tier:'monthly',timeline:tr.timeline,desc:'',progress:0,manualBase:0,checkpoints:cps,completed:false,created:Date.now(),link:link||null};
+    tlApply(g,tr); g.progress=calcProgress(g); out.push(g);
   });
-  return {out,skipped};
+  return {out,skipped,badDays};
 }
 function reviewImportGoals(boxId, tlSelectId, baseTimeline){
   const text=document.getElementById(boxId).value;
-  const timeline=tlSelectId?(document.getElementById(tlSelectId).value||baseTimeline):baseTimeline;
-  const {out,skipped}=reviewParseGoals(text,timeline);
   const res=document.getElementById('reviewGoalResult');
-  if(!out.length){ res.textContent='No valid goal lines found — check the format (Title | Category | Milestones | Link).'; return; }
+  const tr=tlSelectId?tlRead(tlSelectId, baseTimeline):{timeline:baseTimeline};
+  if(tr.error){ res.textContent=tr.error+' Nothing was added.'; return; }
+  const {out,skipped,badDays}=reviewParseGoals(text,tr.timeline,tr.customDays);
+  if(!out.length){ res.textContent='No valid goal lines found — check the format (Title | Category | Milestones | Link | Days).'; return; }
   loadGoals(); out.forEach(g=>goalsArr.push(g)); saveGoals();
   document.getElementById(boxId).value='';
-  res.textContent=`Added ${out.length} ${(TIMELINE_MAP[timeline]||{label:timeline}).label} goal${out.length!==1?'s':''}${skipped?` · ${skipped} skipped`:''}. They're in the Goals tab.`;
+  const lens=[...new Set(out.map(g=>goalTimelineLabel(g)))];
+  res.textContent=`Added ${out.length} goal${out.length!==1?'s':''} (${lens.join(', ')})${skipped?` · ${skipped} skipped`:''}${badDays?` · couldn’t read the Days on ${badDays}, so ${badDays>1?'they use':'it uses'} the box’s timeline`:''}. They're in the Goals tab.`;
   try{ renderDash(); }catch(e){}
 }
 const REVIEW_BLOCK_PROMPT=`I'm importing blocks into the STAGING TRAY of my weekly planner. I drag them onto the calendar myself, so DO NOT assign days or fixed times. Output ONLY block lines in this exact pipe-delimited format — one block per line, no headers, no bullets, no commentary:
@@ -2204,14 +2277,15 @@ Mobility + stretch | 30m | recovery | work |
 Give me the blocks I need for the week as staging items only — no days, no times, no schedule.`;
 const REVIEW_GOAL_PROMPT=`When you output the final goals we land on, use ONLY this exact pipe-delimited format — one goal per line, grouped into the three sections, nothing else (no commentary):
 
-Title | Category | Milestones | Link
+Title | Category | Milestones | Link | Days
 
 - Title: the goal
 - Category: one of — Athletic, Business, Academic, 1% Mode, Lifestyle, Purchases
 - Milestones: optional checkpoints separated by semicolons ;  (blank if none)
-- Link: optional, mainly for WEEKLY goals — a session type and weekly count to auto-track from logged sessions: one of game / practice / training / benji / gym / recovery followed by a number, e.g. "training x3" (blank if not applicable)
+- Link: optional, mainly for WEEKLY goals — a session type and weekly count to auto-track from logged sessions: one of game / practice / training / benji / gym / recovery followed by a number, e.g. "training x3" (blank if none)
+- Days: optional — leave it blank and the goal gets its section's normal length (Weekly = 7 days, Monthly = 30 days, Yearly = 12 months). Put a whole number from 1 to 730 only when a goal should run an exact number of days: day 1 is the day I paste it in, and it goes offline at midnight after its last day. Use it for short pushes (3 = a 3-day goal) or when the week is planned late (made on Tuesday, 6 = runs through Sunday). If you fill in Days but not Link, keep the empty Link column: "| |".
 
-Section labels (use exactly):
+Section labels (use exactly) — a goal with Days still goes under the section that fits it best (up to 10 days reads as Weekly):
 === WEEKLY ===
 === MONTHLY ===
 === YEARLY ===
@@ -2219,6 +2293,8 @@ Section labels (use exactly):
 Example:
 === WEEKLY ===
 3 solo technical sessions | Athletic | Wall passing; weak-foot finishing | training x3
+Gym 3x — push, pull, legs | Athletic | Push; Pull; Legs | gym x3 | 6
+3-day exam lock-in | Academic | Chapters 4-6; practice test | | 3
 === MONTHLY ===
 Close first Northmark client | Business | Outreach list; 3 proposals; 1 signed |
 === YEARLY ===
@@ -2253,7 +2329,7 @@ function copyGoalTitles(){
     text+='    '+bits.filter(Boolean).join(' \u00b7 ')+'\n';
     /* the part that was missing: what each link actually tracks, and how far off it is */
     let links=[]; try{ links=goalLinkList(g); }catch(_){ links=[]; }
-    const scopeWord = goalTier(g)==='weekly' ? 'this week' : 'total';
+    const scopeWord = goalScopeWord(g);
     links.forEach(L=>{
       const left=Math.max(0,(L.target||0)-(L.count||0));
       const who = L.cpId ? ('milestone \u201c'+L.scope+'\u201d') : 'goal';
@@ -2745,7 +2821,7 @@ function linkBlockedReason(g, link, dateStr){
   const t=Date.parse((dateStr||'')+'T00:00:00'); if(isNaN(t)) return null;
   const sinceDay = link.since ? linkDayStart(link.since) : null;
   if(sinceDay!=null && t<sinceDay) return 'this link only counts from '+ctxFmtDate(new Date(sinceDay).toISOString().slice(0,10));
-  if(goalTier(g)==='weekly'){ const w=currentWeek(); if(!(t>=w.start&&t<w.end)) return 'this day is outside the current week'; }
+  { const w=goalWindow(g); if(w && !(t>=w.start&&t<w.end)) return isCustomGoal(g)?('this day is outside this goal\u2019s '+g.customDays+' days'):'this day is outside the current week'; }
   return null;
 }
 function goalMentionTargets(g){
@@ -3333,6 +3409,8 @@ function loadGoals(){
   let changed=false;
   goalsArr.forEach(g=>{
     if(g&&g.timeline&&TIMELINE_MAP[g.timeline]){ const t=TIMELINE_MAP[g.timeline].tier; if(g.tier!==t){ g.tier=t; changed=true; } }
+    if(isCustomGoal(g)){ const t=tierForDays(g.customDays); if(g.tier!==t){ g.tier=t; changed=true; }
+      if(!g.completed && !g.incomplete && Date.now()>=customEnd(g)){ g.incomplete=true; g.autoLapsed=true; changed=true; } }
     if(g&&Array.isArray(g.checkpoints)){ g.checkpoints.forEach((cp,i)=>{ if(cp&&!cp.id){ cp.id='m'+(g.id||'x')+'_'+i+Math.random().toString(36).slice(2,6); changed=true; } }); }
     if(g && !g.completed && !g.incomplete && g.created){ const tl=TIMELINE_MAP[goalTimeline(g)]; if(tl&&tl.days){ if(Date.now() > (g.created + tl.days*86400000)){ g.incomplete=true; g.autoLapsed=true; changed=true; } } }
     if(g){ const nl=migrateJournalLink(g.link,g.title); if(nl!==g.link){ g.link=nl; changed=true; } (g.checkpoints||[]).forEach(cp=>{ if(!cp) return; const nc=migrateJournalLink(cp.link,cp.text); if(nc!==cp.link){ cp.link=nc; changed=true; } }); }
@@ -3363,7 +3441,7 @@ function sessionTime(e){
 function linkDayStart(ts){ const d=new Date(ts); d.setHours(0,0,0,0); return d.getTime(); }
 function linkCount(g, link, cpId){
   if(!link) return 0;
-  const win = goalTier(g)==='weekly' ? currentWeek() : null;
+  const win = goalWindow(g);
   const inWin = t => !win || (t>=win.start && t<win.end);
   // compare at DAY granularity: a link created at 2pm must still count that same day
   const sinceDay = link.since ? linkDayStart(link.since) : null;
@@ -3435,7 +3513,12 @@ function linkLabel(g){
   if(g.link.src==='number'){ return 'Total · '+(g.link.unit||'amount'); }
   return SESSION_LABELS[g.link.type]||g.link.type||'sessions';
 }
-function daysBadge(created,timelineKey,restoreDays){
+function daysBadge(created,timelineKey,restoreDays,customDays){
+  if(customDays){
+    const day=Math.round((dayStart(Date.now())-dayStart(created||Date.now()))/86400000)+1, left=customDays-day+1;
+    if(left>0) return '<span class="days-badge '+(left<=Math.max(1,Math.ceil(customDays*0.2))?'aging':'fresh')+'">day '+day+'/'+customDays+'</span>';
+    return '<span class="days-badge stale">'+(1-left)+'d over</span>';
+  }
   const tl=TIMELINE_MAP[timelineKey]; const limit=restoreDays||(tl?tl.days:30);
   const days=Math.floor((Date.now()-(created||Date.now()))/86400000); const rem=limit-days;
   let label,cls;
@@ -3472,7 +3555,7 @@ function linkCarousel(g){
   let idx=linkCarIdx[g.id]||0; if(idx>=links.length) idx=0; if(idx<0) idx=links.length-1; linkCarIdx[g.id]=idx;
   const L=links[idx], multi=links.length>1;
   const pct=Math.min(100,Math.round(L.count/L.target*100));
-  const scopeWord = goalTier(g)==='weekly' ? 'this week' : 'total';
+  const scopeWord = goalScopeWord(g);
   const arL=multi?`<button class="lkc-arrow" onclick="linkCarNav('${g.id}',-1)">\u2039</button>`:'<span class="lkc-arrow ghost"></span>';
   const arR=multi?`<button class="lkc-arrow" onclick="linkCarNav('${g.id}',1)">\u203a</button>`:'<span class="lkc-arrow ghost"></span>';
   const editBtn = L.cpId
@@ -3484,7 +3567,7 @@ function linkCarousel(g){
 }
 function linkCarNav(gid,dir){ linkCarIdx[gid]=(linkCarIdx[gid]||0)+dir; renderGoals(); }
 function linkBox(g){
-  const scope = goalTier(g)==='weekly' ? 'this week' : 'total';
+  const scope = goalScopeWord(g);
   if(linkEditing===g.id){
     const d=linkDraft||{src:'soccer',match:'goal',mode:'count',applyTo:''};
     const cps=(g.checkpoints||[]);
@@ -3568,7 +3651,7 @@ function goalCard(g){
     <div class="goal-card-top"><div class="goal-meta">
         <span class="cat-badge">${label}</span>
         <span class="cat-badge" style="color:var(--muted);background:transparent;border-color:var(--border)">${goalTimelineLabel(g)}</span>
-        ${g.incomplete?`<span class="cat-badge" style="color:var(--red);background:transparent;border-color:rgba(158,107,107,.4)">${g.autoLapsed?'lapsed':'incomplete'}</span>`:daysBadge(g.created,goalTimeline(g),g.restoreDays)}
+        ${g.incomplete?`<span class="cat-badge" style="color:var(--red);background:transparent;border-color:rgba(158,107,107,.4)">${g.autoLapsed?'lapsed':'incomplete'}</span>`:daysBadge(g.created,goalTimeline(g),g.restoreDays,isCustomGoal(g)?g.customDays:0)}
       </div><div class="goal-actions">
         ${reopening===g.id?'':(g.completed||g.incomplete
           ? `<button class="goal-btn" onclick="reopenGoal('${g.id}')" style="color:var(--gold);border-color:rgba(201,169,110,.4)">reopen</button>`
@@ -3579,7 +3662,7 @@ function goalCard(g){
         <button class="goal-btn" onclick="openGoalNotes('${g.id}')" title="All notes logged toward this goal">notes</button>
         <button class="goal-btn del-btn" onclick="deleteGoal('${g.id}')">del</button>
       </div></div>
-    ${reopening===g.id?`<div class="link-box"><div class="lk-title">⟳ reopen with a new timeframe</div><div class="lk-set"><select id="reopen-tl-${g.id}">${timelineOptsGrouped(goalTimeline(g))}</select><button class="goal-btn" onclick="doReopen('${g.id}')" style="color:var(--green);border-color:rgba(107,158,114,.4)">reactivate</button><button class="goal-btn" onclick="cancelReopen()">cancel</button></div></div>`:''}
+    ${reopening===g.id?`<div class="link-box"><div class="lk-title">⟳ reopen with a new timeframe</div><div class="lk-set"><select id="reopen-tl-${g.id}" onchange="tlToggle('reopen-tl-${g.id}')">${timelineOptsGrouped(goalTimeline(g))}</select>${tlCustomHtml('reopen-tl-'+g.id, isCustomGoal(g)?g.customDays:'', isCustomGoal(g))}<button class="goal-btn" onclick="doReopen('${g.id}')" style="color:var(--green);border-color:rgba(107,158,114,.4)">reactivate</button><button class="goal-btn" onclick="cancelReopen()">cancel</button></div></div>`:''}
     <div class="goal-title">${esc(g.title)}</div>
     ${g.desc?`<div class="goal-desc">${esc(g.desc)}</div>`:''}
     ${blkStatLine(g.id)}
@@ -3688,8 +3771,8 @@ function reopenGoal(id){ reopening=id; renderGoals(); }
 function cancelReopen(){ reopening=null; renderGoals(); }
 function doReopen(id){
   const g=gFind(id); if(!g)return;
-  const sel=document.getElementById('reopen-tl-'+id); const tl=(sel&&sel.value)||goalTimeline(g);
-  g.timeline=tl; g.tier=(TIMELINE_MAP[tl]||{tier:'monthly'}).tier;
+  const tr=tlRead('reopen-tl-'+id, goalTimeline(g)); if(tr.error){ try{ soctoast(tr.error); }catch(_){} return; }
+  tlApply(g,tr);
   g.completed=false; g.incomplete=false; g.autoLapsed=false; g.created=Date.now();
   g.progress=calcProgress(g); reopening=null; saveGoals(); renderGoals();
 }
@@ -3802,6 +3885,7 @@ function editGoal(id){
   document.getElementById('fTitle').value=g.title||'';
   document.getElementById('fCat').value=g.cat||'';
   document.getElementById('fTier').value=goalTimeline(g);
+  { const dEl=document.getElementById('fTierDays'); if(dEl) dEl.value=isCustomGoal(g)?g.customDays:''; document.getElementById('fTier').dataset.from=String(g.created||''); tlToggle('fTier'); }
   document.getElementById('fProgress').value=(g.manualBase!=null?g.manualBase:'');
   document.getElementById('fDesc').value=g.desc||'';
   const cps=(g.checkpoints||[]);
@@ -3817,14 +3901,16 @@ function editGoal(id){
 function goalEditReset(){
   goalEditId=null;
   document.getElementById('fTitle').value=''; document.getElementById('fProgress').value=''; document.getElementById('fDesc').value='';
+  { const dEl=document.getElementById('fTierDays'); if(dEl) dEl.value=''; const sEl=document.getElementById('fTier'); if(sEl) sEl.dataset.from=''; tlToggle('fTier'); }
   document.getElementById('cpInputs').innerHTML='<div class="checkpoint-row"><input class="form-input" data-cpid="" placeholder="Milestone 1"><button class="cp-remove" onclick="removeCp(this)">✕</button></div>';
   const sub=document.getElementById('fSubmit'); if(sub) sub.textContent='Lock It In';
   const at=document.getElementById('addToggle'); if(at) at.textContent='+ Lock in a new goal';
 }
 function addGoal(){
   const title=document.getElementById('fTitle').value.trim(); if(!title){ alert('Give the goal a title.'); return; }
-  const cat=document.getElementById('fCat').value, timeline=document.getElementById('fTier').value;
-  const tier=(TIMELINE_MAP[timeline]||{tier:'monthly'}).tier;
+  const cat=document.getElementById('fCat').value;
+  const tr=tlRead('fTier','monthly'); if(tr.error){ alert(tr.error); return; }
+  const timeline=tr.timeline, tier=timeline==='custom'?tierForDays(tr.customDays):(TIMELINE_MAP[timeline]||{tier:'monthly'}).tier;
   const base=Math.min(100,Math.max(0,parseInt(document.getElementById('fProgress').value,10)||0));
   const desc=document.getElementById('fDesc').value.trim();
   const rows=[...document.querySelectorAll('#cpInputs .checkpoint-row input')].map(i=>({text:i.value.trim(), cpid:i.getAttribute('data-cpid')||''})).filter(r=>r.text);
@@ -3838,7 +3924,7 @@ function addGoal(){
       if(ex){ ex.text=r.text; return ex; }
       return {id:'m'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), text:r.text, done:false};
     });
-    g.title=title; g.cat=cat; g.timeline=timeline; g.tier=tier; g.desc=desc; g.manualBase=base;
+    g.title=title; g.cat=cat; tlApply(g,tr); g.desc=desc; g.manualBase=base;
     g.progress=calcProgress(g);
     saveGoals(); goalEditReset();
     document.getElementById('addForm').classList.remove('open');
@@ -3847,6 +3933,7 @@ function addGoal(){
   }
   const cps=rows.map(r=>({id:'m'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+r.text.length, text:r.text, done:false}));
   const g={id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),title,cat,tier,timeline,desc,progress:0,manualBase:base,checkpoints:cps,completed:false,created:Date.now(),link:null};
+  if(timeline==='custom') g.customDays=tr.customDays;
   g.progress=calcProgress(g);
   goalsArr.push(g); saveGoals();
   goalEditReset();
